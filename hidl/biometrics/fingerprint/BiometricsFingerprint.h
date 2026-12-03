@@ -13,6 +13,7 @@
 #include <hidl/MQDescriptor.h>
 #include <hidl/Status.h>
 #include <log/log.h>
+#include <mutex>
 #include "UdfpsHandler.h"
 #include "fingerprint.h"
 
