@@ -34,6 +34,7 @@
 
 #define LOG_TAG "libqtivibratoreffect.xiaomi"
 
+#include <aidl/android/hardware/vibrator/CompositePrimitive.h>
 #include <aidl/android/hardware/vibrator/Effect.h>
 #include <android-base/logging.h>
 #include <filesystem>
@@ -44,6 +45,7 @@
 
 #include "effect.h"
 
+using aidl::android::hardware::vibrator::CompositePrimitive;
 using aidl::android::hardware::vibrator::Effect;
 
 namespace {
@@ -53,6 +55,21 @@ const uint16_t kPrimitiveMask = (1 << 15);
 
 std::unordered_map<uint32_t, effect_stream> sEffectStreams;
 std::unordered_map<uint32_t, std::vector<int8_t>> sEffectFifoData;
+
+const int8_t kSilence[10] = {};
+const effect_stream kNoopStream(0, sizeof(kSilence), kDefaultPlayRateHz, kSilence);
+
+Effect primitiveToEffect(CompositePrimitive primitive) {
+    switch (primitive) {
+        case CompositePrimitive::THUD:
+            return Effect::THUD;
+        case CompositePrimitive::LIGHT_TICK:
+        case CompositePrimitive::LOW_TICK:
+            return Effect::TICK;
+        default:
+            return Effect::CLICK;
+    }
+}
 
 std::unique_ptr<effect_stream> readEffectStreamFromFile(uint32_t uniqueEffectId) {
     std::filesystem::path filePath;
@@ -115,6 +132,16 @@ const struct effect_stream* get_effect_stream(uint32_t effectId) {
                                               (uint32_t)Effect::DOUBLE_CLICK);
             if (newEffectStream) {
                 auto result = sEffectStreams.emplace(effectId, *newEffectStream);
+                return &result.first->second;
+            }
+        } else if ((effectId & kPrimitiveMask) != 0) {
+            auto primitive = static_cast<CompositePrimitive>(effectId & ~kPrimitiveMask);
+            const effect_stream* stream =
+                    primitive == CompositePrimitive::NOOP
+                            ? &kNoopStream
+                            : get_effect_stream((uint32_t)primitiveToEffect(primitive));
+            if (stream) {
+                auto result = sEffectStreams.emplace(effectId, *stream);
                 return &result.first->second;
             }
         } else if (effectId != (uint32_t)Effect::CLICK) {
