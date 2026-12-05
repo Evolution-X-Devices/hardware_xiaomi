@@ -52,6 +52,9 @@ class Sensor {
     Sensor(int32_t sensorHandle, ISensorsEventCallback* callback);
     virtual ~Sensor();
 
+    // Starts the run thread; call only once the derived object is fully constructed.
+    void start();
+
     const SensorInfo& getSensorInfo() const;
     virtual void batch(int32_t samplingPeriodNs);
     virtual void activate(bool enable);
