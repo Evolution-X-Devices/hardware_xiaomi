@@ -78,6 +78,11 @@ Sensor::Sensor(int32_t sensorHandle, ISensorsEventCallback* callback)
     mSensorInfo.fifoMaxEventCount = 0;
     mSensorInfo.requiredPermission = "";
     mSensorInfo.flags = 0;
+}
+
+void Sensor::start() {
+    // Started here, not in the constructor: a thread started there can call the base run()
+    // before the derived vtable is set, which spins with mRunMutex held once enabled.
     mRunThread = std::thread(startThread, this);
 }
 
@@ -90,7 +95,9 @@ Sensor::~Sensor() {
         mIsEnabled = false;
         mWaitCV.notify_all();
     }
-    mRunThread.join();
+    if (mRunThread.joinable()) {
+        mRunThread.join();
+    }
 }
 
 const SensorInfo& Sensor::getSensorInfo() const {
